@@ -1,0 +1,11 @@
+{
+  "Author": "vrenlin",
+  "Name": "Plater",
+  "InternalName": "Plater",
+  "AssemblyVersion": "0.1.0.0",
+  "Description": "Customize the built-in FFXIV nameplates, starting with swapping the nameplate text to native UI fonts.",
+  "ApplicableVersion": "any",
+  "RepoUrl": "https://github.com/vrenlin/Plater",
+  "Tags": ["nameplate", "ui", "font"],
+  "DalamudApiLevel": 11
+}
