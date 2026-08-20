@@ -4,7 +4,7 @@ using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
-using FFXIVClientStructs.FFXIV.Component.GUI;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using Plater.Services;
 using Plater.Windows;
 
@@ -69,7 +69,11 @@ public sealed unsafe class Plugin : IDalamudPlugin
     /// </summary>
     private void RefreshNameplatesNow()
     {
-        var addon = (AddonNamePlate*)GameGui.GetAddonByName("NamePlate");
+        var addonPtr = GameGui.GetAddonByName("NamePlate");
+        if (addonPtr.IsNull)
+            return;
+
+        var addon = (AddonNamePlate*)addonPtr.Address;
         this.nameplateFontManager.RefreshAll(addon);
     }
 }

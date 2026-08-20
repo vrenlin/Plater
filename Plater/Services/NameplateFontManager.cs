@@ -2,6 +2,7 @@ using System;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace Plater.Services;
@@ -69,7 +70,10 @@ public sealed unsafe class NameplateFontManager : IDisposable
 
         try
         {
-            var addon = (AddonNamePlate*)args.Addon;
+            if (args.Addon.IsNull)
+                return;
+
+            var addon = (AddonNamePlate*)args.Addon.Address;
             this.ApplyFontToAddon(addon);
         }
         catch (Exception ex)
@@ -92,7 +96,8 @@ public sealed unsafe class NameplateFontManager : IDisposable
     /// <summary>
     /// Depth-first walk of the node tree rooted at <paramref name="node"/>, setting
     /// FontType on every AtkTextNode found. Component nodes (nameplate "objects")
-    /// are recursed into via their own component's node list.
+    /// are recursed into via their own component's node list; plain container nodes
+    /// are recursed into via their ChildNode.
     /// </summary>
     private static void WalkAndApply(AtkResNode* node, byte fontType, bool includeSecondaryText)
     {
@@ -116,19 +121,35 @@ public sealed unsafe class NameplateFontManager : IDisposable
                 {
                     textNode->FontType = (FontType)fontType;
 
-                    // Ask the node to re-measure/re-wrap now that glyph metrics
-                    // have changed, otherwise text can clip or misalign until the
-                    // next unrelated resize event.
-                    textNode->ResizeNodeForCurrentFontType();
+                    // TODO: the old ResizeNodeForCurrentFontType() helper no longer
+                    // exists on AtkTextNode in this FFXIVClientStructs version (it was
+                    // renamed or removed -- I couldn't confirm the current equivalent
+                    // from available docs). Without it, text may clip or misalign
+                    // until something else triggers a resize. If you find the current
+                    // method (check the AtkTextNode source in your installed
+                    // FFXIVClientStructs via ILSpy/dnSpy, or the aers/FFXIVClientStructs
+                    // GitHub repo), call it here.
                 }
             }
-            else if (node->Type >= NodeType.Component)
+
+            if (node->Type >= NodeType.Component)
             {
+                // Component nodes (buttons, nameplate "objects", etc.) keep their
+                // own internal node tree separate from ChildNode -- it has to be
+                // reached through the component's UldManager.
                 var componentNode = (AtkComponentNode*)node;
                 if (componentNode->Component != null && componentNode->Component->UldManager.RootNode != null)
                 {
                     WalkAndApply(componentNode->Component->UldManager.RootNode, fontType, includeSecondaryText);
                 }
+            }
+            else if (node->ChildNode != null)
+            {
+                // Ordinary container nodes: the actual children live under
+                // ChildNode, not as siblings of this node. This is the step that
+                // was missing before -- without it, the walk never leaves the
+                // single node it started on.
+                WalkAndApply(node->ChildNode, fontType, includeSecondaryText);
             }
 
             node = node->PrevSiblingNode;
